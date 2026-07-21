@@ -113,7 +113,7 @@ h1{font-size:20px;font-weight:700;margin:5px 0 3px;letter-spacing:-.02em}
    <div class="tab" data-m="meth">Metodologia</div>
   </div>
   <div id="statsbar"></div>
-  <div class="srch" id="srchbox"><input id="q" placeholder="Buscar município ou DRADS…" autocomplete="off"></div>
+  <div class="srch" id="srchbox"><input id="q" placeholder="Buscar município ou DRADS…" autocomplete="off"><select id="fsel" style="width:100%;margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:11.5px"></select><div id="fcnt" style="font-size:10.5px;color:var(--acc);margin-top:4px;font-weight:600"></div></div>
   <div class="list" id="list"></div>
   <div class="meth" id="meth" style="display:none"></div>
  </div>
@@ -147,7 +147,45 @@ const ACTS=["Educação alimentar e nutricional", "Fomento à produção orgâni
 let actsel=-1;
 function rampIP(v){return v>=.6?'#1a9850':v>=.5?'#66bd63':v>=.4?'#a6d96a':v>=.3?'#fee08b':v>=.2?'#fdae61':'#d73027'}
 
+let filtSel='all';
+const LBL_ICI=['≥0,60','0,40–0,60','0,30–0,40','0,20–0,30','0,10–0,20','<0,10'];
+const LBL_IP=['≥0,60','0,50–0,60','0,40–0,50','0,30–0,40','0,20–0,30','<0,20'];
+function bandICI(v){return v>=.6?0:v>=.4?1:v>=.3?2:v>=.2?3:v>=.1?4:5}
+function bandIP(v){return v>=.6?0:v>=.5?1:v>=.4?2:v>=.3?3:v>=.2?4:5}
+function passM(p){
+ if(filtSel==='all')return true;
+ if(filtSel==='sa')return p.sa>0;
+ if(filtSel==='bp')return p.bp>0;
+ if(filtSel==='p80')return p.par===1;
+ if(filtSel==='imp')return p.abits&&p.abits[actsel]==='1';
+ if(filtSel==='nao')return !(p.abits&&p.abits[actsel]==='1');
+ if(filtSel[0]==='b'){const k=+filtSel.slice(1);
+  if(mode==='mun')return bandICI(p.ici)===k;
+  if(mode==='acoes')return bandIP(p.iasan)===k;
+  if(mode==='ipsan')return bandIP(IPV(p))===k;
+  return true;}
+ if(filtSel[0]==='r'){const k=+filtSel.slice(1);
+  if(mode==='icri')return p.risco===k;
+  if(mode==='insan')return p.riscoia===k;
+  return true;}
+ return true;}
+function passD(nm){if(filtSel==='all'||filtSel[0]!=='b')return true;const d=byNomeD[nm];if(!d)return true;const v=mode==='drads'?d.icimed:d.iamed;return bandIP(v)===+filtSel.slice(1);}
+function buildFilt(){const f=document.getElementById('fsel');if(!f)return;
+ let o=[['all','Filtrar: todos']];
+ if(mode==='mun')LBL_ICI.forEach((l,i)=>o.push(['b'+i,'Só faixa ICI-SAN '+l]));
+ else if(mode==='ipsan')LBL_IP.forEach((l,i)=>o.push(['b'+i,'Só faixa IPSAN-V '+l]));
+ else if(mode==='acoes'){if(actsel<0)LBL_IP.forEach((l,i)=>o.push(['b'+i,'Só faixa IA-SAN '+l]));else{o.push(['imp','Só quem implementa a ação']);o.push(['nao','Só quem não implementa']);}}
+ else if(mode==='insan'||mode==='icri')[4,3,2,1].forEach(k=>o.push(['r'+k,'Só risco R'+k]));
+ else if(mode==='drads'||mode==='dracoes')LBL_IP.forEach((l,i)=>o.push(['b'+i,'Só DRADS na faixa '+l]));
+ if(['mun','acoes','insan','icri','ipsan'].includes(mode)&&TBLM[0]){
+  if(TBLM[0].sa!=null)o.push(['sa','Só municípios com SuperAção']);
+  if(TBLM[0].bp!=null)o.push(['bp','Só municípios com Bom Prato']);
+  if(TBLM[0].par!=null)o.push(['p80','Só prioritários 80-20']);}
+ f.innerHTML=o.map(x=>`<option value="${x[0]}" ${filtSel===x[0]?'selected':''}>${x[1]}</option>`).join('');
+ f.onchange=e=>{filtSel=e.target.value;draw();renderList(document.getElementById('q').value.toLowerCase());};}
 function styleF(f){const p=f.properties;
+ if(mode==='drads'||mode==='dracoes'){if(!passD(p.drads))return{fillColor:'#eef1f5',weight:1.2,color:'#d5dbe4',fillOpacity:.35};}
+ else if(!passM(p))return{fillColor:'#eef1f5',weight:.3,color:'#dde3ea',fillOpacity:.35};
  if(mode==='drads')return{fillColor:rampIP(byNomeD[p.drads].icimed),weight:1.4,color:'#0a0e14',fillOpacity:.88};
  if(mode==='dracoes')return{fillColor:rampIP(byNomeD[p.drads].iamed),weight:1.4,color:'#0a0e14',fillOpacity:.88};
  if(mode==='icri')return{fillColor:QCOL[p.risco],weight:.4,color:'#0d1320',fillOpacity:.85};
@@ -261,7 +299,9 @@ function renderList(filter){
  const tbl=(mode==='drads')?TBLD.slice().sort((a,b)=>b.icimed-a.icimed):(mode==='dracoes'?TBLD.slice().sort((a,b)=>b.iamed-a.iamed):(mode==='icri'?TBLM.slice().sort((a,b)=>a.risco!==b.risco?b.risco-a.risco:(a.rank-b.rank)):(mode==='ipsan'?TBLM.slice().sort((a,b)=>IPV(b)-IPV(a)):(mode==='insan'?TBLM.slice().sort((a,b)=>a.riscoia!==b.riscoia?b.riscoia-a.riscoia:b.insan-a.insan):(mode==='acoes'?TBLM.slice().sort((a,b)=>b.iasan-a.iasan):TBLM)))));
  const kf=(mode==='drads'||mode==='dracoes')?'drads':'nome';
  let _ord=0;
- tbl.filter(r=>{const nm=r[kf];return !filter||nm.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(filter)}).forEach(r=>{
+ let _n=0;
+ tbl.filter(r=>{const nm=r[kf];const okf=(mode==='drads'||mode==='dracoes')?passD(nm):passM(r);return okf&&(!filter||nm.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(filter))}).forEach(r=>{
+  _n++;
   const nm=r[kf];
   _ord++;
  const rk=mode==='drads'?_ord:(mode==='dracoes'?_ord:(mode==='ipsan'?_ord:(mode==='icri'?'':(mode==='insan'?'':(mode==='acoes'?r.rankia:r.rank)))));
@@ -270,6 +310,8 @@ function renderList(filter){
   d.innerHTML=`<div class="rk">${rk}</div><div><div class="nm">${nm}</div><div class="fx">${sub}</div></div>${colScore(r)}`;
   d.onclick=()=>{let found=false;if(layer){layer.eachLayer(l=>{if(l.feature.properties[KEY[mode]]===nm){select(nm,l);try{map.fitBounds(l.getBounds(),{maxZoom:mode==='drads'?9:10,padding:[40,40]})}catch(e){}found=true}})}if(!found)select(nm,null)};
   lst.appendChild(d)});
+ const fc=document.getElementById('fcnt');
+ if(fc)fc.textContent=(filtSel!=='all')?_n+' no filtro':'';
 }
 
 function setStats(){
@@ -279,7 +321,7 @@ function setStats(){
   const avg=(vs.reduce((a,b)=>a+b,0)/vs.length).toFixed(3).replace('.',',');
   let opts='<option value="-1">IA-SAN (índice composto)</option>'+ACTS.map((a,i)=>`<option value="${i}" ${actsel===i?'selected':''}>${a}</option>`).join('');
   sb.innerHTML=`<div class="stats"><div class="stat"><div class="v">${avg}</div><div class="l">Média</div></div><div class="stat"><div class="v">${mx.iasan.toFixed(3).replace('.',',')}</div><div class="l">Máx (${mx.nome})</div></div><div class="stat"><div class="v">15</div><div class="l">Ações mapeáveis</div></div></div><div style="padding:8px 16px;border-bottom:1px solid var(--line)"><select id="asel" style="width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:12px">${opts}</select></div>`;
-  document.getElementById('asel').onchange=e=>{actsel=parseInt(e.target.value);draw();setLegend();};
+  document.getElementById('asel').onchange=e=>{actsel=parseInt(e.target.value);filtSel='all';buildFilt();draw();setLegend();renderList(document.getElementById('q').value.toLowerCase());};
  } else if(mode==='insan'){
   const c={1:0,2:0,3:0,4:0};TBLM.forEach(r=>c[r.riscoia]++);
   sb.innerHTML=`<div class="stats"><div class="stat"><div class="v" style="color:#c0392b">${c[4]}</div><div class="l">R4 crítico</div></div><div class="stat"><div class="v" style="color:#e67e22">${c[3]}</div><div class="l">R3</div></div><div class="stat"><div class="v" style="color:#27ae60">${c[1]}</div><div class="l">R1 favorável</div></div></div>`;
@@ -361,6 +403,7 @@ function setMode(m){
  selLayer=null;
  document.getElementById('panel').classList.add('hide');
  document.getElementById('q').value='';
+ filtSel='all';buildFilt();
  setStats();setLegend();draw();renderList('');
 }
 
