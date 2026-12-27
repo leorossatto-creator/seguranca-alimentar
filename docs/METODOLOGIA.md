@@ -4,7 +4,7 @@ Versão de 27/12/2026. Este documento descreve as fontes, as regras de cálculo,
 
 ## 1. Unidade e integração
 
-A unidade é o município (645), identificado pelo código IBGE de 7 dígitos. A regionalização segue as 26 DRADS da Resolução SEDS nº 09/2026. A lista de adesões ao Sisan e a densidade de estabelecimentos chegam por nome de município, e os 645 nomes foram casados com o código.
+A unidade é o município (645), identificado pelo código IBGE de 7 dígitos. A regionalização segue as 26 DRADS da Resolução SEDS nº 09/2026. A lista de adesões ao Sisan traz esse código, usado na ligação. A densidade de estabelecimentos chega por nome de município, e os 645 nomes foram casados com o código.
 
 | Base | Uso | Referência temporal |
 |---|---|---|
